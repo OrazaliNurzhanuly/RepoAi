@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Services</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+:root {
+  --blue: #1a6bff;
+  --blue-dark: #0050d0;
+  --blue-light: #e8f0ff;
+  --white: #ffffff;
+  --black: #0a0a0a;
+  --gray-100: #f5f7fa;
+  --gray-200: #e9ecf0;
+  --gray-300: #d1d7e0;
+  --gray-500: #7a8599;
+  --gray-700: #3d4a5c;
+  --red: #e53e3e;
+  --green: #16a34a;
+  --font-mono: 'Space Mono', monospace;
+  --font-sans: 'DM Sans', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); background: var(--gray-100); color: var(--black); min-height: 100vh; }
+a { text-decoration: none; color: inherit; cursor: pointer; }
+button { font-family: var(--font-sans); cursor: pointer; border: none; outline: none; background: none; }
+input, textarea { font-family: var(--font-sans); outline: none; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--gray-200); }
+::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+.cursor {
+  display: inline-block; width: 2px; height: 1em;
+  background: var(--blue); margin-left: 2px;
+  vertical-align: text-bottom;
+  animation: blink 0.8s step-end infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  border: 2px solid var(--gray-200);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+.fade-in { animation: fadeIn 0.25s ease forwards; }
+
+.error-banner {
+  background: #fff5f5; border: 1px solid #fecaca;
+  border-left: 4px solid var(--red); color: #c53030;
+  padding: 12px 16px; border-radius: 6px;
+  font-size: 14px; margin-bottom: 16px;
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(10,10,10,0.55);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000; backdrop-filter: blur(4px);
+}
+.modal {
+  background: var(--white); border-radius: 12px;
+  padding: 32px; width: 100%; max-width: 420px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.18);
+}
+.modal h2 { font-family: var(--font-mono); font-size: 18px; margin-bottom: 8px; }
+.modal p { font-size: 14px; color: var(--gray-500); margin-bottom: 20px; line-height: 1.5; }
+.modal input {
+  width: 100%; border: 1.5px solid var(--gray-300); border-radius: 8px;
+  padding: 12px 14px; font-size: 14px; font-family: var(--font-mono);
+  margin-bottom: 16px; transition: border-color 0.2s;
+}
+.modal input:focus { border-color: var(--blue); }
+
+/* Buttons */
+.btn-primary {
+  background: var(--blue); color: var(--white);
+  border-radius: 8px; padding: 12px 20px;
+  font-size: 14px; font-weight: 500;
+  transition: background 0.2s; display: inline-flex;
+  align-items: center; justify-content: center; gap: 8px;
+}
+.btn-primary:hover:not(:disabled) { background: var(--blue-dark); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-secondary {
+  background: var(--white); color: var(--black);
+  border: 1.5px solid var(--gray-300); border-radius: 8px;
+  padding: 10px 16px; font-size: 14px; font-weight: 500;
+  transition: border-color 0.2s, color 0.2s;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.btn-secondary:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+.btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Header */
+header {
+  background: #0a0a0a; color: #fff;
+  padding: 0 32px; display: flex;
+  align-items: center; justify-content: space-between;
+  height: 56px; position: sticky; top: 0;
+  z-index: 100; border-bottom: 1px solid #1e1e1e;
+}
+.logo { font-family: var(--font-mono); font-size: 16px; font-weight: 700; letter-spacing: -0.5px; color: #fff; }
+.nav { display: flex; gap: 4px; align-items: center; }
+.nav-link {
+  padding: 6px 14px; border-radius: 6px;
+  font-size: 13px; font-weight: 500;
+  color: #8a9ab0; transition: all 0.15s;
+  cursor: pointer; background: transparent;
+}
+.nav-link.active { background: var(--blue); color: #fff; }
+.nav-link:hover:not(.active) { color: #fff; }
+.token-btn {
+  margin-left: 12px; padding: 6px 14px; border-radius: 6px;
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  font-family: var(--font-sans);
+}
+
+/* Page */
+main { padding: 32px; }
+.page { max-width: 720px; margin: 0 auto; }
+
+/* Progress bar */
+.progress-bar-wrap { margin-bottom: 20px; }
+.progress-bar-header { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; color: var(--gray-500); }
+.progress-bar-bg { background: var(--gray-200); border-radius: 4px; height: 6px; overflow: hidden; }
+.progress-bar-fill { height: 100%; background: var(--blue); border-radius: 4px; transition: width 0.5s ease; }
+
+/* Chat messages */
+.chat-area {
+  background: #fff; border: 1.5px solid var(--gray-200);
+  border-radius: 12px; min-height: 400px; max-height: 520px;
+  overflow-y: auto; padding: 20px;
+  display: flex; flex-direction: column; gap: 16px;
+  margin-bottom: 16px;
+}
+.msg-user { display: flex; justify-content: flex-end; }
+.msg-bot { display: flex; justify-content: flex-start; }
+.bubble {
+  max-width: 80%; padding: 12px 16px;
+  font-size: 14px; line-height: 1.6;
+}
+.bubble-user { background: var(--blue); color: #fff; border-radius: 12px 12px 4px 12px; }
+.bubble-bot { background: var(--gray-100); color: var(--black); border-radius: 12px 12px 12px 4px; }
+
+/* Input row */
+.input-row { display: flex; gap: 8px; }
+.input-wrap { position: relative; flex: 1; }
+.input-wrap input, .input-wrap textarea {
+  width: 100%; border: 1.5px solid var(--gray-200);
+  border-radius: 10px; padding: 12px 44px 12px 14px;
+  font-size: 14px; transition: border-color 0.2s;
+  background: #fff; color: var(--black);
+}
+.input-wrap input:focus, .input-wrap textarea:focus { border-color: var(--blue); }
+.input-wrap input:disabled, .input-wrap textarea:disabled { background: var(--gray-100); }
+.clear-btn {
+  position: absolute; right: 10px; top: 50%;
+  transform: translateY(-50%); color: var(--gray-500);
+  font-size: 16px; line-height: 1; padding: 4px;
+}
+
+/* Image container */
+.img-container {
+  background: #fff; border: 1.5px solid var(--gray-200);
+  border-radius: 12px; overflow: hidden;
+}
+.img-preview-area {
+  background: var(--gray-100); display: flex;
+  align-items: center; justify-content: center;
+  padding: 20px; min-height: 280px;
+  position: relative; overflow: hidden;
+}
+.img-actions {
+  padding: 16px 20px; border-top: 1px solid var(--gray-200);
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+}
+
+/* Bounding box */
+.bb-overlay { position: absolute; border: 2px solid var(--red); background: rgba(229,62,62,0.08); box-sizing: border-box; }
+.bb-label {
+  position: absolute; top: -1px; left: -1px;
+  background: var(--red); color: #fff;
+  font-size: 11px; padding: 2px 6px;
+  font-family: var(--font-mono); white-space: nowrap; line-height: 16px;
+}
+
+/* Home cards */
+.service-card {
+  background: #fff; border: 1.5px solid var(--gray-200);
+  border-radius: 12px; padding: 24px 28px;
+  display: flex; align-items: center; justify-content: space-between;
+  transition: border-color 0.2s, box-shadow 0.2s; cursor: pointer;
+  margin-bottom: 16px;
+}
+.service-card:hover { border-color: var(--blue); box-shadow: 0 4px 20px rgba(26,107,255,0.1); }
+.service-arrow {
+  flex-shrink: 0; margin-left: 24px; width: 36px; height: 36px;
+  border-radius: 8px; background: var(--blue-light);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--blue); font-size: 20px;
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─── API ──────────────────────────────────────────────────────────────────────
+const BASE_URL = 'https://testuser1-task1-3847.infra.wsk17.dev';
+
+function getToken() { return sessionStorage.getItem('api_token') || ''; }
+function saveToken(t) { sessionStorage.setItem('api_token', t); }
+
+async function apiFetch(method, path, body, isFormData = false) {
+  const token = getToken();
+  const headers = {};
+  if (token) headers['X-API-TOKEN'] = token;
+  if (!isFormData && body) headers['Content-Type'] = 'application/json';
+  const res = await fetch(BASE_URL + path, {
+    method, headers,
+    body: isFormData ? body : (body ? JSON.stringify(body) : undefined),
+  });
+  if (!res.ok) {
+    const err = new Error();
+    err.status = res.status;
+    try { const d = await res.json(); err.message = d.detail || d.title || `Error ${res.status}`; }
+    catch { err.message = `Error ${res.status}`; }
+    throw err;
+  }
+  return res.json();
+}
+
+const api = {
+  startConversation: (prompt) => apiFetch('POST', '/api/chat/conversation', { prompt }),
+  continueConversation: (id, prompt) => apiFetch('PUT', `/api/chat/conversation/${id}`, { prompt }),
+  getResponse: (id) => apiFetch('GET', `/api/chat/conversation/${id}`),
+  generateImage: (text_prompt) => apiFetch('POST', '/api/imagegeneration/generate', { text_prompt }),
+  getJobStatus: (job_id) => apiFetch('GET', `/api/imagegeneration/status/${job_id}`),
+  getResult: (job_id) => apiFetch('GET', `/api/imagegeneration/result/${job_id}`),
+  upscaleImage: (resource_id) => apiFetch('POST', '/api/imagegeneration/upscale', { resource_id }),
+  zoomIn: (resource_id) => apiFetch('POST', '/api/imagegeneration/zoom/in', { resource_id }),
+  zoomOut: (resource_id) => apiFetch('POST', '/api/imagegeneration/zoom/out', { resource_id }),
+  recognizeImage: (file) => { const f = new FormData(); f.append('image', file); return apiFetch('POST', '/api/imagerecognition/recognize', f, true); },
+};
+
+function errMsg(err) {
+  if (err.status === 400) return 'Неверный запрос. Проверьте введённые данные.';
+  if (err.status === 401) return 'Токен API недействителен. Пожалуйста, введите новый токен.';
+  if (err.status === 403) return 'Квота исчерпана. Подождите до следующего месяца или увеличьте квоту.';
+  if (err.status === 503) return 'Сервис временно недоступен. Повторите попытку позже.';
+  return err.message || 'Произошла ошибка.';
+}
+
+// ─── TOKEN MODAL ───────────────────────────────────────────────────────────────
+function TokenModal({ onClose }) {
+  const [val, setVal] = useState('');
+  const save = () => { if (!val.trim()) return; saveToken(val.trim()); onClose(); };
+  return (
+    <div className="modal-overlay">
+      <div className="modal">
+        <h2>Введите API токен</h2>
+        <p>Для использования сервиса необходим API токен. Сгенерируйте его в административной панели.</p>
+        <input
+          type="text" placeholder="Ваш API токен..."
+          value={val} onChange={e => setVal(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && save()} autoFocus
+        />
+        <button className="btn-primary" style={{width:'100%'}} onClick={save} disabled={!val.trim()}>
+          Сохранить и продолжить
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── TYPEWRITER ────────────────────────────────────────────────────────────────
+function Typewriter({ text, isTyping }) {
+  const [shown, setShown] = useState('');
+  const idxRef = useRef(0);
+  const prevRef = useRef('');
+
+  useEffect(() => {
+    if (text !== prevRef.current) {
+      prevRef.current = text;
+      if (!text.startsWith(shown)) { setShown(''); idxRef.current = 0; }
+    }
+  }, [text]);
+
+  useEffect(() => {
+    if (idxRef.current >= text.length) return;
+    const delay = Math.random() * 18 + 2;
+    const t = setTimeout(() => {
+      idxRef.current++;
+      setShown(text.slice(0, idxRef.current));
+    }, delay);
+    return () => clearTimeout(t);
+  }, [shown, text]);
+
+  return <span>{shown}{(isTyping || idxRef.current < text.length) && <span className="cursor" />}</span>;
+}
+
+// ─── HOME ──────────────────────────────────────────────────────────────────────
+const SERVICES = [
+  { page: 'chatterblast', name: 'ChatterBlast', desc: 'Умный чат-бот с ответами в реальном времени.' },
+  { page: 'dreamweaver',  name: 'DreamWeaver',  desc: 'Генератор изображений по текстовому описанию.' },
+  { page: 'mindreader',   name: 'MindReader',   desc: 'Распознавание объектов на загружаемых изображениях.' },
+];
+
+function Home({ navigate }) {
+  const sorted = [...SERVICES].sort((a,b) => a.name.localeCompare(b.name));
+  return (
+    <div className="page">
+      <div style={{marginBottom:40}}>
+        <h1 style={{fontFamily:'Space Mono,monospace',fontSize:32,fontWeight:700,color:'#0a0a0a',marginBottom:12,letterSpacing:'-1px'}}>AI Services</h1>
+        <p style={{color:'#7a8599',fontSize:16,lineHeight:1.6}}>Выберите один из доступных AI-сервисов для начала работы.</p>
+      </div>
+      {sorted.map(s => (
+        <div key={s.page} className="service-card" onClick={() => navigate(s.page)}>
+          <div>
+            <div style={{fontFamily:'Space Mono,monospace',fontSize:18,fontWeight:700,marginBottom:6}}>{s.name}</div>
+            <div style={{fontSize:14,color:'#7a8599',lineHeight:1.5}}>{s.desc}</div>
+          </div>
+          <div className="service-arrow">&#8594;</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── CHATTERBLAST ──────────────────────────────────────────────────────────────
+function ChatterBlast({ onNeedToken }) {
+  const [input, setInput] = useState('');
+  const [messages, setMessages] = useState([]);
+  const [convId, setConvId] = useState(null);
+  const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState('');
+  const pollRef = useRef(null);
+  const bottomRef = useRef(null);
+
+  useEffect(() => () => clearInterval(pollRef.current), []);
+  useEffect(() => { bottomRef.current?.scrollIntoView({behavior:'smooth'}); }, [messages]);
+
+  const handleErr = (err) => {
+    setError(errMsg(err));
+    if (err.status === 401) onNeedToken();
+    setWaiting(false);
+    clearInterval(pollRef.current);
+  };
+
+  const poll = (id) => {
+    clearInterval(pollRef.current);
+    pollRef.current = setInterval(async () => {
+      try {
+        const d = await api.getResponse(id);
+        setMessages(prev => {
+          const u = [...prev];
+          const last = u[u.length-1];
+          if (last && last.role === 'bot') u[u.length-1] = {...last, text: d.response, final: d.is_final};
+          return u;
+        });
+        if (d.is_final) { clearInterval(pollRef.current); setWaiting(false); }
+      } catch(e) { handleErr(e); }
+    }, 1000);
+  };
+
+  const send = async () => {
+    if (!input.trim() || waiting) return;
+    if (!getToken()) { onNeedToken(); return; }
+    const prompt = input.trim();
+    setInput(''); setError('');
+    setMessages(prev => [...prev, {role:'user',text:prompt}, {role:'bot',text:'',final:false}]);
+    setWaiting(true);
+    try {
+      let d;
+      if (!convId) {
+        d = await api.startConversation(prompt);
+        setConvId(d.conversation_id);
+      } else {
+        d = await api.continueConversation(convId, prompt);
+      }
+      setMessages(prev => { const u=[...prev]; u[u.length-1]={role:'bot',text:d.response,final:d.is_final}; return u; });
+      if (!d.is_final) poll(d.conversation_id || convId);
+      else setWaiting(false);
+    } catch(e) {
+      setMessages(prev => prev.slice(0,-1));
+      handleErr(e);
+    }
+  };
+
+  const reset = () => { clearInterval(pollRef.current); setConvId(null); setMessages([]); setWaiting(false); setError(''); };
+
+  return (
+    <div className="page">
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:24}}>
+        <div>
+          <h1 style={{fontFamily:'Space Mono,monospace',fontSize:24,fontWeight:700}}>ChatterBlast</h1>
+          <p style={{color:'#7a8599',fontSize:14,marginTop:4}}>Чат-бот с умными ответами</p>
+        </div>
+        <button className="btn-secondary" onClick={reset}>Новый разговор</button>
+      </div>
+
+      {error && <div className="error-banner">{error}</div>}
+
+      <div className="chat-area">
+        {messages.length === 0 && (
+          <div style={{color:'#7a8599',fontSize:14,textAlign:'center',margin:'auto'}}>
+            Начните разговор — введите сообщение ниже
+          </div>
+        )}
+        {messages.map((m, i) => (
+          <div key={i} className={m.role === 'user' ? 'msg-user' : 'msg-bot'}>
+            <div className={`bubble ${m.role === 'user' ? 'bubble-user' : 'bubble-bot'}`}>
+              {m.role === 'bot'
+                ? <Typewriter text={m.text} isTyping={waiting && i === messages.length-1} />
+                : m.text
+              }
+              {m.role === 'bot' && waiting && i === messages.length-1 && m.text === '' && (
+                <span className="spinner" style={{width:14,height:14}} />
+              )}
+            </div>
+          </div>
+        ))}
+        <div ref={bottomRef} />
+      </div>
+
+      <div className="input-row">
+        <div className="input-wrap">
+          <textarea
+            rows={1} value={input} disabled={waiting || !getToken()}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();} }}
+            placeholder="Введите сообщение..."
+            style={{resize:'none',lineHeight:'1.5',paddingRight:input?'44px':'14px'}}
+          />
+          {input && <button className="clear-btn" onClick={() => setInput('')}>&#215;</button>}
+        </div>
+        <button className="btn-primary" onClick={send} disabled={waiting || !input.trim()} style={{height:46,padding:'0 20px',whiteSpace:'nowrap'}}>
+          {waiting ? <span className="spinner" style={{width:16,height:16}} /> : 'Отправить'}
+        </button>
+      </div>
+
+      {!getToken() && (
+        <div style={{marginTop:12,textAlign:'center'}}>
+          <button style={{color:'var(--blue)',fontSize:13,textDecoration:'underline',background:'none',cursor:'pointer'}} onClick={onNeedToken}>
+            Введите API токен для начала работы
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── DREAMWEAVER ───────────────────────────────────────────────────────────────
+function DreamWeaver({ onNeedToken }) {
+  const [prompt, setPrompt] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [finalUrl, setFinalUrl] = useState(null);
+  const [resourceId, setResourceId] = useState(null);
+  const [error, setError] = useState('');
+  const [actionLoading, setActionLoading] = useState('');
+  const pollRef = useRef(null);
+
+  useEffect(() => () => clearInterval(pollRef.current), []);
+
+  const handleErr = (err) => {
+    setError(errMsg(err));
+    if (err.status === 401) onNeedToken();
+    setGenerating(false); setActionLoading('');
+    clearInterval(pollRef.current);
+  };
+
+  const poll = (jid) => {
+    clearInterval(pollRef.current);
+    pollRef.current = setInterval(async () => {
+      try {
+        const s = await api.getJobStatus(jid);
+        setProgress(s.progress || 0);
+        if (s.image_url) setPreviewUrl(s.image_url);
+        if (s.status === 'finished') {
+          clearInterval(pollRef.current);
+          const r = await api.getResult(jid);
+          setFinalUrl(r.image_url); setResourceId(r.resource_id);
+          setGenerating(false);
+        }
+      } catch(e) { handleErr(e); }
+    }, 2000);
+  };
+
+  const generate = async () => {
+    if (!prompt.trim() || generating) return;
+    if (!getToken()) { onNeedToken(); return; }
+    setError(''); setGenerating(true); setProgress(0);
+    setPreviewUrl(null); setFinalUrl(null); setResourceId(null);
+    try {
+      const d = await api.generateImage(prompt.trim());
+      poll(d.job_id);
+    } catch(e) { handleErr(e); }
+  };
+
+  const doAction = async (name, fn) => {
+    if (!resourceId) return;
+    setActionLoading(name); setError('');
+    try {
+      const d = await fn(resourceId);
+      setGenerating(true); setProgress(0); setPreviewUrl(null); setFinalUrl(null);
+      poll(d.job_id);
+    } catch(e) { handleErr(e); }
+    setActionLoading('');
+  };
+
+  const save = () => {
+    const url = finalUrl || previewUrl;
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url; a.download = 'dreamweaver.png'; a.target = '_blank'; a.click();
+  };
+
+  const display = finalUrl || previewUrl;
+
+  return (
+    <div className="page">
+      <div style={{marginBottom:24}}>
+        <h1 style={{fontFamily:'Space Mono,monospace',fontSize:24,fontWeight:700}}>DreamWeaver</h1>
+        <p style={{color:'#7a8599',fontSize:14,marginTop:4}}>Генерация изображений по тексту</p>
+      </div>
+
+      {error && <div className="error-banner">{error}</div>}
+
+      <div className="input-row" style={{marginBottom:24}}>
+        <div className="input-wrap">
+          <input
+            type="text" value={prompt} disabled={generating}
+            onChange={e => setPrompt(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && generate()}
+            placeholder="Опишите изображение..."
+          />
+          {prompt && <button className="clear-btn" onClick={() => setPrompt('')}>&#215;</button>}
+        </div>
+        <button className="btn-primary" onClick={generate} disabled={generating || !prompt.trim()} style={{height:46,padding:'0 20px',whiteSpace:'nowrap'}}>
+          {generating ? <span className="spinner" style={{width:16,height:16}} /> : 'Создать'}
+        </button>
+      </div>
+
+      {generating && (
+        <div className="progress-bar-wrap">
+          <div className="progress-bar-header">
+            <span>Генерация изображения...</span>
+            <span>{progress}%</span>
+          </div>
+          <div className="progress-bar-bg">
+            <div className="progress-bar-fill" style={{width:`${progress}%`}} />
+          </div>
+        </div>
+      )}
+
+      {display && (
+        <div className="img-container">
+          <div className="img-preview-area">
+            <img
+              src={display} alt="Generated"
+              style={{
+                maxWidth:'100%', maxHeight:480, borderRadius:8, display:'block',
+                opacity: finalUrl ? 1 : 0.75,
+                transition: 'opacity 0.5s ease',
+              }}
+            />
+            {!finalUrl && (
+              <div style={{
+                position:'absolute',top:12,right:12,
+                background:'rgba(26,107,255,0.9)',color:'#fff',
+                padding:'4px 10px',borderRadius:20,fontSize:12,fontWeight:600
+              }}>Предпросмотр</div>
+            )}
+          </div>
+          <div className="img-actions">
+            <button className="btn-secondary" onClick={save} disabled={generating}>Сохранить</button>
+            {resourceId && (<>
+              <button className="btn-secondary" onClick={() => doAction('upscale', api.upscaleImage)} disabled={generating || !!actionLoading}>
+                {actionLoading === 'upscale' ? <span className="spinner" style={{width:14,height:14}} /> : 'Улучшить качество'}
+              </button>
+              <button className="btn-secondary" onClick={() => doAction('zoomin', api.zoomIn)} disabled={generating || !!actionLoading}>
+                {actionLoading === 'zoomin' ? <span className="spinner" style={{width:14,height:14}} /> : 'Приблизить'}
+              </button>
+              <button className="btn-secondary" onClick={() => doAction('zoomout', api.zoomOut)} disabled={generating || !!actionLoading}>
+                {actionLoading === 'zoomout' ? <span className="spinner" style={{width:14,height:14}} /> : 'Отдалить'}
+              </button>
+            </>)}
+          </div>
+        </div>
+      )}
+
+      {!getToken() && (
+        <div style={{marginTop:12,textAlign:'center'}}>
+          <button style={{color:'var(--blue)',fontSize:13,textDecoration:'underline',background:'none',cursor:'pointer'}} onClick={onNeedToken}>
+            Введите API токен для начала работы
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── MINDREADER ────────────────────────────────────────────────────────────────
+function MindReader({ onNeedToken }) {
+  const [file, setFile] = useState(null);
+  const [imageUrl, setImageUrl] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [objects, setObjects] = useState(null);
+  const [error, setError] = useState('');
+  const [imgEl, setImgEl] = useState(null);
+  const [imgDims, setImgDims] = useState({cw:0,ch:0,nw:1,nh:1});
+  const fileRef = useRef(null);
+
+  const handleFile = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    setFile(f); setObjects(null); setError('');
+    setImageUrl(URL.createObjectURL(f));
+  };
+
+  const recognize = async () => {
+    if (!file || loading) return;
+    if (!getToken()) { onNeedToken(); return; }
+    setError(''); setLoading(true); setObjects(null);
+    try {
+      const d = await api.recognizeImage(file);
+      setObjects(d.objects || []);
+    } catch(e) {
+      setError(errMsg(e));
+      if (e.status === 401) onNeedToken();
+    }
+    setLoading(false);
+  };
+
+  const onImgLoad = (e) => {
+    const el = e.target;
+    setImgDims({cw: el.clientWidth, ch: el.clientHeight, nw: el.naturalWidth || 1, nh: el.naturalHeight || 1});
+  };
+
+  const sx = imgDims.cw / imgDims.nw;
+  const sy = imgDims.ch / imgDims.nh;
+
+  return (
+    <div className="page">
+      <div style={{marginBottom:24}}>
+        <h1 style={{fontFamily:'Space Mono,monospace',fontSize:24,fontWeight:700}}>MindReader</h1>
+        <p style={{color:'#7a8599',fontSize:14,marginTop:4}}>Распознавание объектов на изображениях</p>
+      </div>
+
+      {error && <div className="error-banner">{error}</div>}
+
+      <div style={{display:'flex',gap:12,marginBottom:24,alignItems:'center',flexWrap:'wrap'}}>
+        <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} disabled={loading} style={{display:'none'}} id="file-in" />
+        <label htmlFor="file-in" style={{
+          border:'1.5px solid var(--gray-200)',borderRadius:10,padding:'10px 18px',
+          fontSize:14,fontWeight:500,cursor:loading?'not-allowed':'pointer',
+          background:'#fff',fontFamily:'DM Sans, sans-serif',opacity:loading?0.5:1,
+          display:'inline-block',
+        }}>
+          {file ? file.name : 'Выбрать изображение'}
+        </label>
+
+        <button className="btn-primary" onClick={recognize} disabled={!file || loading} style={{height:44,padding:'0 20px'}}>
+          {loading
+            ? <><span className="spinner" style={{width:14,height:14}} /> Распознавание...</>
+            : 'Распознать объекты'
+          }
+        </button>
+
+        {objects !== null && (
+          <div style={{
+            marginLeft:'auto',background:'var(--blue-light)',color:'var(--blue)',
+            padding:'8px 16px',borderRadius:20,fontSize:14,fontWeight:600,
+            fontFamily:'Space Mono,monospace',
+          }}>
+            {objects.length === 0 ? 'Объекты не найдены' : `Найдено: ${objects.length}`}
+          </div>
+        )}
+      </div>
+
+      {!getToken() && (
+        <div style={{marginBottom:16,textAlign:'center'}}>
+          <button style={{color:'var(--blue)',fontSize:13,textDecoration:'underline',background:'none',cursor:'pointer'}} onClick={onNeedToken}>
+            Введите API токен для начала работы
+          </button>
+        </div>
+      )}
+
+      {imageUrl && (
+        <div className="img-container">
+          <div style={{position:'relative',display:'inline-block',width:'100%'}}>
+            <img
+              src={imageUrl} alt="Uploaded"
+              onLoad={onImgLoad}
+              style={{width:'100%',display:'block',maxHeight:560,objectFit:'contain',background:'var(--gray-100)'}}
+            />
+            {objects && objects.map((obj, i) => {
+              const bb = obj.bounding_box;
+              if (!bb) return null;
+              const x = bb.x * sx, y = bb.y * sy, w = bb.width * sx, h = bb.height * sy;
+              const pct = Math.round((obj.probability||0)*100);
+              return (
+                <div key={i} className="bb-overlay" style={{left:x,top:y,width:w,height:h}}>
+                  <div className="bb-label">{obj.name} {pct}%</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── APP ───────────────────────────────────────────────────────────────────────
+function App() {
+  const [page, setPage] = useState(() => {
+    const h = window.location.hash.replace('#','');
+    return ['chatterblast','dreamweaver','mindreader'].includes(h) ? h : 'home';
+  });
+  const [showToken, setShowToken] = useState(false);
+  const [, forceUpdate] = useState(0);
+
+  const navigate = (p) => {
+    setPage(p);
+    window.location.hash = p === 'home' ? '' : p;
+  };
+
+  const handleTokenClose = () => {
+    setShowToken(false);
+    forceUpdate(n => n+1);
+  };
+
+  const hasToken = !!getToken();
+  const tokenBtnStyle = {
+    marginLeft:12, padding:'6px 14px', borderRadius:6,
+    fontSize:13, fontWeight:500, cursor:'pointer', fontFamily:'DM Sans,sans-serif',
+    background: hasToken ? 'rgba(22,163,74,0.15)' : 'rgba(26,107,255,0.15)',
+    color: hasToken ? '#4ade80' : '#60a5fa',
+    border: `1px solid ${hasToken ? 'rgba(22,163,74,0.3)' : 'rgba(26,107,255,0.3)'}`,
+  };
+
+  const pages = [
+    {id:'chatterblast', label:'ChatterBlast'},
+    {id:'dreamweaver', label:'DreamWeaver'},
+    {id:'mindreader', label:'MindReader'},
+  ];
+
+  return (
+    <>
+      {showToken && <TokenModal onClose={handleTokenClose} />}
+      <header>
+        <span className="logo" onClick={() => navigate('home')} style={{cursor:'pointer'}}>AI Services</span>
+        <nav className="nav">
+          {pages.map(p => (
+            <span key={p.id} className={`nav-link ${page===p.id?'active':''}`} onClick={() => navigate(p.id)}>
+              {p.label}
+            </span>
+          ))}
+          <button style={tokenBtnStyle} onClick={() => setShowToken(true)}>
+            {hasToken ? 'Токен: OK' : 'Токен'}
+          </button>
+        </nav>
+      </header>
+      <main>
+        {page === 'home' && <Home navigate={navigate} />}
+        {page === 'chatterblast' && <ChatterBlast onNeedToken={() => setShowToken(true)} />}
+        {page === 'dreamweaver' && <DreamWeaver onNeedToken={() => setShowToken(true)} />}
+        {page === 'mindreader' && <MindReader onNeedToken={() => setShowToken(true)} />}
+      </main>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
